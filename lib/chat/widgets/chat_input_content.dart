@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'volume_meter_widget.dart';
 import 'chat_message_input.dart';
@@ -9,6 +10,7 @@ class ChatInputContent extends StatefulWidget {
   final Stream<double> volumeStream;
   final String timerText;
   final VoidCallback onTextFocusOut;
+  final ValueChanged<Uint8List>? onImagePasted;
 
   const ChatInputContent({
     super.key,
@@ -18,6 +20,7 @@ class ChatInputContent extends StatefulWidget {
     required this.volumeStream,
     required this.timerText,
     required this.onTextFocusOut,
+    this.onImagePasted,
   });
 
   @override
@@ -54,6 +57,7 @@ class _ChatInputContentState extends State<ChatInputContent> {
               controller: widget.textController,
               focusNode: widget.focusNode,
               onTapOutside: widget.onTextFocusOut,
+              onImagePasted: widget.onImagePasted,
             ),
     );
   }

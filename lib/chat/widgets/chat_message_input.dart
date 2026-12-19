@@ -1,7 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../config/chat_capabilities.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:pasteboard/pasteboard.dart';
 import '../config/chat_theme_provider.dart';
 import '../services/chat_localizations.dart';
 import 'chat_input_actions.dart';
@@ -10,12 +12,15 @@ class ChatMessageInput extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onTapOutside;
+  /// Called with image bytes when Paste finds an image on the clipboard.
+  final ValueChanged<Uint8List>? onImagePasted;
 
   const ChatMessageInput({
     super.key,
     required this.controller,
     required this.focusNode,
     required this.onTapOutside,
+    this.onImagePasted,
   });
 
   @override
@@ -40,6 +45,25 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
 
   void _onFocusChange() {
     setState(() {});
+  }
+
+  /// Paste that prefers an image: if the clipboard carries image bytes, stage
+  /// them as a pending photo; otherwise fall back to the normal text paste.
+  Future<void> _handlePaste(EditableTextState editableState) async {
+    ContextMenuController.removeAny();
+    editableState.hideToolbar();
+    Uint8List? image;
+    try {
+      image = await Pasteboard.image;
+    } catch (_) {
+      image = null;
+    }
+    if (!mounted) return;
+    if (image != null && image.isNotEmpty) {
+      widget.onImagePasted?.call(image);
+    } else {
+      editableState.pasteText(SelectionChangedCause.toolbar);
+    }
   }
 
   @override
@@ -70,6 +94,38 @@ class _ChatMessageInputState extends State<ChatMessageInput> {
       cursorRadius: const Radius.circular(2),
       style: TextStyle(fontSize: 16.sp, height: 1.35, color: theme.inputText),
       onTapOutside: (_) => widget.onTapOutside(),
+      contextMenuBuilder: widget.onImagePasted == null
+          ? null
+          : (context, editableState) {
+              // Keep the native toolbar, but make Paste image-aware: if the
+              // clipboard holds an image (e.g. an iOS screenshot the user
+              // copied), stage it instead of pasting text. A Paste button is
+              // added even when there is no clipboard TEXT, since an
+              // image-only clipboard otherwise shows none.
+              final items = <ContextMenuButtonItem>[];
+              var sawPaste = false;
+              for (final item in editableState.contextMenuButtonItems) {
+                if (item.type == ContextMenuButtonType.paste) {
+                  sawPaste = true;
+                  items.add(ContextMenuButtonItem(
+                    type: ContextMenuButtonType.paste,
+                    onPressed: () => _handlePaste(editableState),
+                  ));
+                } else {
+                  items.add(item);
+                }
+              }
+              if (!sawPaste) {
+                items.add(ContextMenuButtonItem(
+                  type: ContextMenuButtonType.paste,
+                  onPressed: () => _handlePaste(editableState),
+                ));
+              }
+              return AdaptiveTextSelectionToolbar.buttonItems(
+                anchors: editableState.contextMenuAnchors,
+                buttonItems: items,
+              );
+            },
       decoration: InputDecoration(
         isDense: true,
         hintText: ChatLocalizations.inputHint(context),

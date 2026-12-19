@@ -1,3 +1,4 @@
+import 'permission_prompt.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -139,6 +140,25 @@ class _ChatInputSectionState extends State<ChatInputSection> {
       _pendingImageFile = file;
       _pendingImageBytes = bytes;
     });
+  }
+
+  /// Stages raw image bytes (from a clipboard paste) as a pending photo. The
+  /// upload path needs a real file path, so the bytes are written to a temp
+  /// PNG first, then handed to the same staging as a picked/taken photo.
+  Future<void> _stagePendingImageFromBytes(Uint8List bytes) async {
+    if (bytes.isEmpty) return;
+    try {
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/pasted_${DateTime.now().millisecondsSinceEpoch}.png';
+      await File(path).writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      await _stagePendingImage(
+        XFile(path, name: 'pasted.png', mimeType: 'image/png'),
+      );
+    } catch (e) {
+      widget.chatConfig.logger.e('Error staging pasted image', error: e);
+    }
   }
 
   /// Opens the editor on the pending photo; on Done the thumbnail and the
@@ -446,6 +466,9 @@ class _ChatInputSectionState extends State<ChatInputSection> {
       },
       onTakePhoto: () async {
         widget.recordingController.cancel();
+        if (!await PermissionPrompt.ensure(context, ChatPermission.camera)) {
+          return;
+        }
         try {
           final photo = await _imagePicker.pickImage(
             source: ImageSource.camera,
@@ -527,6 +550,7 @@ class _ChatInputSectionState extends State<ChatInputSection> {
         widget.onMessageSent();
       },
       onTextFocusOut: () => _textInputFocusNode.unfocus(),
+      onImagePasted: _stagePendingImageFromBytes,
       recordCallbacks: RecordButtonCallbacks(
         onRecordingComplete: (filePath, durationMs) async {
           widget.chatConfig.logger.d(

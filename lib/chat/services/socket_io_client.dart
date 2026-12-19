@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import '../config/chat_capabilities.dart';
-import 'package:vs_chat_flutter/chat/config/chat_config.dart';
+import 'package:sontena_chat/chat/config/chat_config.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import 'package:vs_chat_flutter/chat/context_card.dart';
-import 'package:vs_chat_flutter/chat/models.dart';
-import 'package:vs_chat_flutter/chat/services/chat_service.dart';
+import 'package:sontena_chat/chat/context_card.dart';
+import 'package:sontena_chat/chat/models.dart';
+import 'package:sontena_chat/chat/services/chat_service.dart';
 
 class StreamChatSocketIoClient {
   final ChatConfig config;

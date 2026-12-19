@@ -11,8 +11,13 @@ class ChatInputMetrics {
 
   static const double control = 44.0;
   static const double icon = 22.0;
-  /// The mic reads a touch small beside the field at 22: 6% larger.
-  static const double micIcon = icon * 1.06;
+  /// A bigger, Telegram-sized mic that is easy to aim for. The 44pt control
+  /// keeps the touch target; the larger glyph just reads as more pressable.
+  static const double micIcon = icon * 1.47;
+  /// Where the resting mic sits inside its control: a little left and a
+  /// little low, so it lines up with the text baseline instead of floating
+  /// against the screen edge.
+  static const Offset micNudge = Offset(-3.0, 2.0);
   static const double gap = 4.0;
 }
 

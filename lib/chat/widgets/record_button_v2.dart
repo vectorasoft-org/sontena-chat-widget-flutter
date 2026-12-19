@@ -144,17 +144,22 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final random = (DateTime.now().microsecond % 10000).toString();
       _currentFilePath =
-          '${tempDir.path}/voice_recording_${timestamp}_$random.ogg';
+          '${tempDir.path}/voice_recording_${timestamp}_$random.m4a';
 
       // Store path in controller
       widget.recordingController.setRecordingPath(_currentFilePath!);
 
-      // Start recording with Opus codec (OGG format)
+      // Record AAC-LC in an M4A container. Opus is NOT usable here: on iOS
+      // record_ios forces every non-AMR/PCM codec into an .m4a container
+      // (RecorderFormatExtension.getFileTypeFromSettings), and iOS cannot mux
+      // Opus into M4A, so an Opus request yields a 0-byte file; iOS AVPlayer
+      // also can't play Opus/OGG. AAC-LC records and plays on iOS, Android and
+      // the web, so one format works for every sender and receiver.
       await _audioRecorder.start(
         const RecordConfig(
-          encoder: AudioEncoder.opus,
+          encoder: AudioEncoder.aacLc,
           bitRate: 128000,
-          sampleRate: 48000,
+          sampleRate: 44100,
         ),
         path: _currentFilePath!,
       );
@@ -416,16 +421,37 @@ class _RecordButtonV2State extends State<RecordButtonV2> {
             clipBehavior: Clip.none,
             children: [
               Center(
-                child: Icon(
-                  widget.recordingController.isTapMode
-                      ? Icons.delete
-                      : Icons.mic,
-                  size: ChatInputMetrics.micIcon,
-                  // Neutral at rest; the accent appears only once recording.
-                  color: widget.recordingController.isTapMode ||
-                          widget.recordingController.isHoldMode
-                      ? theme.recordButtonIconColor
-                      : theme.inputIcon,
+                // Telegram-style: the mic swells smoothly the moment recording
+                // starts, giving a tactile "listening" cue without any layout
+                // shift (the Stack is clipBehavior: none).
+                child: AnimatedScale(
+                  scale: widget.recordingController.isHoldMode ||
+                          widget.recordingController.isTapMode
+                      ? 1.22
+                      : 1.0,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutBack,
+                  // Nudged only at rest: while recording the glyph stays
+                  // centred in its ring.
+                  child: Transform.translate(
+                    offset: widget.recordingController.isTapMode ||
+                            widget.recordingController.isHoldMode
+                        ? Offset.zero
+                        : ChatInputMetrics.micNudge,
+                    child: Icon(
+                      widget.recordingController.isTapMode
+                          ? Icons.delete
+                          // The rounded glyph has the fuller, fatter body.
+                          : Icons.mic_rounded,
+                      size: ChatInputMetrics.micIcon,
+                      // Neutral at rest; the accent appears only once
+                      // recording.
+                      color: widget.recordingController.isTapMode ||
+                              widget.recordingController.isHoldMode
+                          ? theme.recordButtonIconColor
+                          : theme.inputIcon,
+                    ),
+                  ),
                 ),
               ),
               if (widget.recordingController.isHoldMode)

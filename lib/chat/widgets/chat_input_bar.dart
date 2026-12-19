@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../config/chat_capabilities.dart';
 import 'chat_input_actions.dart';
@@ -19,6 +20,8 @@ class ChatInputBar extends StatelessWidget {
   final VoidCallback onTakePhoto;
   final VoidCallback onPickLocation;
   final VoidCallback onTextFocusOut;
+  /// Called with image bytes when the user pastes an image into the composer.
+  final ValueChanged<Uint8List>? onImagePasted;
   final RecordButtonCallbacks recordCallbacks;
   final Stream<double> Function() getVolumeStream;
   final Future<bool> Function() hasPermission;
@@ -47,6 +50,7 @@ class ChatInputBar extends StatelessWidget {
     required this.onTakePhoto,
     required this.onPickLocation,
     required this.onTextFocusOut,
+    this.onImagePasted,
     required this.recordCallbacks,
     required this.getVolumeStream,
     required this.hasPermission,
@@ -105,6 +109,7 @@ class ChatInputBar extends StatelessWidget {
               volumeStream: volumeStream,
               timerText: timerText,
               onTextFocusOut: onTextFocusOut,
+              onImagePasted: onImagePasted,
             ),
             const SizedBox(width: ChatInputMetrics.gap),
             if (showMic)

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:path_provider/path_provider.dart';
+import '../services/chat_download_dir.dart';
 
 import '../widgets/profile_image.dart';
 import '../widgets/chat_appearance_sheet.dart';
@@ -308,8 +308,8 @@ class _ChatChannelInfoPageState extends State<ChatChannelInfoPage> {
 
       // Clear downloaded files
       try {
-        final downloadsDir = await getDownloadsDirectory();
-        if (downloadsDir != null && await downloadsDir.exists()) {
+        final downloadsDir = await chatDownloadDirectory();
+        if (await downloadsDir.exists()) {
           final files = downloadsDir.listSync();
           int deletedCount = 0;
 

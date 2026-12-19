@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import '../config/chat_config.dart';
 import '../services/chat_service.dart';
 import 'location_map_preview.dart';
+import 'permission_prompt.dart';
 
 /// Result of the send-location confirmation dialog: the resolved [Position]
 /// plus the [thumbnailBytes] of the map preview PNG that was downloaded for
@@ -81,8 +81,7 @@ class _SendLocationDialogState extends State<SendLocationDialog> {
       _error = null;
     });
     try {
-      final permissionStatus = await Permission.locationWhenInUse.request();
-      if (!permissionStatus.isGranted) {
+      if (!await PermissionPrompt.ensure(context, ChatPermission.location)) {
         throw Exception('Location permission was not granted.');
       }
 

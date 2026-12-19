@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:open_file/open_file.dart';
-import 'package:path_provider/path_provider.dart';
+import '../services/chat_download_dir.dart';
 import '../models.dart';
 import '../config/chat_attachment.dart';
 import '../config/chat_config.dart';
@@ -83,16 +83,8 @@ class FileDownloadHandler {
         'Filename: $fileName, final: $sanitizedFileName, type: $attachmentType, usePrefix: $shouldUsePrefixConvention',
       );
 
-      // Get downloads directory
-      final downloadsDir = await getDownloadsDirectory();
-      if (downloadsDir == null) {
-        _logger.e('Downloads directory not available');
-        onError?.call(
-          'Error',
-          'Downloads directory not available on this platform',
-        );
-        return;
-      }
+      // Where chat files are saved (temp on phones, Downloads on desktop)
+      final downloadsDir = await chatDownloadDirectory();
 
       final filePath = '${downloadsDir.path}/$sanitizedFileName';
       final file = File(filePath);

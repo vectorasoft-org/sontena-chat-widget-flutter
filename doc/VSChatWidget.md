@@ -1,16 +1,16 @@
 # VSChatWidget — Mobile Developer Guide
 
-`vs_chat_flutter` is a **one-shot chat plugin** for Flutter apps. You declare
+`sontena_chat` is a **one-shot chat plugin** for Flutter apps. You declare
 your chat API and your look **once**. The package provides the rest: the
 conversation list, starting a chat, the room, attachments, voice notes,
 live messages, reconnects, and a Telegram-style Media / Files / Members panel.
 
-It is the Flutter twin of the web widget (`vschat.js`). Both talk to the same
-host API and the same chat-service, so a room opened on the web and one opened
+It is the Flutter twin of the web widget (`@sontena/chat-widget`). Both talk to the same
+host API and the same Sontena engine, so a room opened on the web and one opened
 in the app are the **same room**.
 
-> **Design rule: the package is generic.** It does not know what a "parcel",
-> "payout" or "merchant" is. Your backend (the *host*) decides what a chat is
+> **Design rule: the package is generic.** It does not know what an "order",
+> "booking" or "customer" is. Your backend (the *host*) decides what a chat is
 > about and who is in it. The package only shows what the host returns. The
 > same widget serves delivery support, a helpdesk, internal staff rooms or an
 > AI assistant.
@@ -28,8 +28,8 @@ in the app are the **same room**.
       │ HTTPS + your login   │ Socket.IO (api key + one-time token)
       ▼                      ▼
  ┌─────────────┐      ┌───────────────┐
- │  Host API   │─────▶│  chat-service │   the host holds the app secret;
- │ (e.g. DMS)  │secret│  (generic)    │   the phone never sees it
+ │  Host API   │─────▶│    Sontena    │   the host holds the app secret;
+ │ (your API)  │secret│  (generic)    │   the phone never sees it
  └─────────────┘      └───────────────┘
 ```
 
@@ -37,12 +37,12 @@ in the app are the **same room**.
 |---|---|
 | What a chat is about (topic), who is in it (members), may this user open it | **Host API** |
 | Minting the one-time socket token for this user | **Host API** (with the app secret) |
-| Storing uploads, serving file bytes to members only | **Host API**, which proxies chat-service |
-| Messages, history, live delivery, deletes | **chat-service** over the socket |
+| Storing uploads, serving file bytes to members only | **Host API**, which proxies Sontena |
+| Messages, history, live delivery, deletes | **Sontena** over the socket |
 | Every screen and interaction | **This package** |
 
 The phone never asserts who it is. The host derives the user from the
-login token on every call, and chat-service verifies the socket token the
+login token on every call, and Sontena verifies the socket token the
 host minted.
 
 ---
@@ -53,10 +53,10 @@ host minted.
 
 ```yaml
 dependencies:
-  vs_chat_flutter:
+  sontena_chat:
     git:
-      url: https://github.com/vectorasoft-org/mobile_chat_ui.git
-      ref: <pinned commit>   # pin a commit; move all apps together
+      url: https://github.com/vectorasoft-org/sontena-chat-widget-flutter.git
+      ref: v0.6.0            # always a tag, never a branch
 ```
 
 To work on the package locally, use a git-ignored `pubspec_overrides.yaml`.
@@ -64,8 +64,8 @@ Never put a `path:` in `pubspec.yaml`.
 
 ```yaml
 dependency_overrides:
-  vs_chat_flutter:
-    path: ../../Packages/mobile_chat_ui
+  sontena_chat:
+    path: ../sontena-chat-widget-flutter
 ```
 
 Platform permissions (microphone, camera, photos, location) are listed in the
@@ -74,13 +74,12 @@ package [README](../README.md#platform-setup).
 **The room sizes itself with `flutter_screenutil`**, so the app must wrap its
 `MaterialApp` in `ScreenUtilInit(designSize: ..., builder: ...)`. Without it
 the room fails with `LateInitializationError: Field '_data' has not been
-initialized` the moment it opens. (The HOU apps already do this; a new host
-must too.)
+initialized` the moment it opens. (Every host must do this.)
 
 Import everything from one place:
 
 ```dart
-import 'package:vs_chat_flutter/vs_chat_flutter.dart';
+import 'package:sontena_chat/sontena_chat.dart';
 ```
 
 ---
@@ -109,10 +108,10 @@ later replaces the options, for example after a language or brand change.
 Get.to(() => const VSChatWidget());          // or Navigator.push(...)
 ```
 
-### 3.3 A chat icon on a row (a parcel, an order, a payout)
+### 3.3 A chat icon on a row (an order, a booking, a ticket)
 
 ```dart
-VSChatButton(topic: 'package', subjectId: parcel.id.toString())
+VSChatButton(topic: 'order', subjectId: order.id.toString())
 // or, from your own icon:
 onTap: () => VSChat.start(context, topic: 'package', subjectId: id),
 ```
@@ -123,8 +122,7 @@ onTap: () => VSChat.start(context, topic: 'package', subjectId: id),
 VSChat.reopen(context, data['channel_id']);
 ```
 
-That is the whole integration. The reference is a single file of about 50
-lines in each app (`app_chat.dart` in hou-driver-v5 and hou-merchant-v5).
+That is the whole integration: a single file of about 50 lines in your app.
 
 ### 3.5 Unread badge and alerts
 
@@ -162,8 +160,8 @@ const VSChatWidget();                                          // drill-down
 const VSChatWidget(mode: VSChatMode.direct, topic: 'general'); // click to chat
 ```
 
-**Two ways in, split by what each knows.** A chat about a **thing** - a
-parcel, a payout, a promotion - starts from that thing's own chat icon
+**Two ways in, split by what each knows.** A chat about a **thing** - an
+order, a booking, a ticket - starts from that thing's own chat icon
 (`VSChatButton` / `VSChat.start(topic:, subjectId:)`), which knows its id: one
 tap, the exact room. The main Chat page never asks the user to retype an id; it
 lists **the user's rooms** and, under New chat, the **subject-less** topics the
@@ -207,7 +205,7 @@ Opening a **new** room notifies every member, so `VSChat.start` asks first.
 A room the user is **already in** opens straight away, with its history and
 without a question: nobody new is told. The host decides which
 (`POST /chat/channel-status` → `{channel_id, member}`), so the rule is the
-same for every subject-keyed topic - a parcel, a payout, whatever comes next -
+same for every subject-keyed topic - an order, a booking, whatever comes next -
 and the same on every surface (the web widget applies it too). A host without
 that route simply always asks. Turn the question off with
 `confirmStart: false`. Plug in your house dialog with `confirm:` (and your
@@ -248,7 +246,7 @@ each one needs, and what happens on tap and long press: see
 
 ### 5.1 The context card
 
-A room about *something* - a parcel, an order, a payout, a patient - shows that
+A room about *something* - an order, a booking, a ticket, a patient - shows that
 something at the top of the room. The card is a standard contract, identical on
 the mobile and web widgets. **The widget knows its shape and nothing of its
 meaning**: the host writes every label, value and status; the widget only lays
@@ -286,7 +284,7 @@ beside the card at any of the three supplies the mode when the card names none.
 | `currency` | A currency CODE (`"USD"`, `"KHR"`), per line or card-level as the fallback. **With none, the amount prints bare** - the widget does not guess whose money it is |
 | `deeplink` | Handed to `VSChatOptions.onDeeplink`. **No handler ⇒ no control is drawn** - the package has no idea what `dms://` means, and never follows it itself. Identify the record the way the RECEIVING APP looks it up, not the way your database does: a numeric primary key in the link is the commonest way to ship a card whose button opens nothing. **Omitting it for one subject kind and sending it for another is legitimate** - a host with more subject kinds than screens should leave it out where its app has nowhere honest to land, and the card simply draws no control |
 | `icon` | Resolved by `VSChatOptions.cardIcon`. Unresolved ⇒ no icon, which is a perfectly good card |
-| `mode` | `minimal` keeps **title + deeplink only** - for a tenant whose subject data must not sit at rest in chat-service. Read from the card, else from the channel's `card_mode`, else `snapshot`. Enforced **both on parse and at render**, so a stale full snapshot stored before a kind was tightened cannot leak its detail. An unrecognised mode is treated as `minimal`, since mode is a sensitivity flag |
+| `mode` | `minimal` keeps **title + deeplink only** - for a tenant whose subject data must not sit at rest in Sontena. Read from the card, else from the channel's `card_mode`, else `snapshot`. Enforced **both on parse and at render**, so a stale full snapshot stored before a kind was tightened cannot leak its detail. An unrecognised mode is treated as `minimal`, since mode is a sensitivity flag |
 
 An absent card, an unknown field, an unknown `kind` or `tone` and extra fields
 all degrade quietly: this package ships inside apps released on their own
@@ -397,8 +395,8 @@ Your own code can read any text with `VSChat.t('key')`.
 
 ## 8. The host API contract
 
-All routes are relative to your `api` Dio's base URL (DMS:
-`{host}/api/driver/v2`, `{host}/api/merchant/v2`) and are called with the
+All routes are relative to your `api` Dio's base URL (for example
+`{host}/api/v1`) and are called with the
 user's login. Responses use the envelope `{status: 'OK', data}` or
 `{status: 'Error', error_message}`. Rename any route with
 `endpoints: VSChatEndpoints(...)`.
@@ -417,7 +415,7 @@ user's login. Responses use the envelope `{status: 'OK', data}` or
 
 **Session** = `{base_url, api_key, channel_id, user_id, token, name?, members?,
 context_card?}`.
-`base_url` and `api_key` are chat-service's public socket address and app key.
+`base_url` and `api_key` are Sontena's public socket address and app key.
 `token` is a one-time socket token for `user_id`. If `members` is included,
 the Members tab uses it without an extra call. `context_card` is the §5.1 card
 and shows the moment the room opens, before the socket answers; the engine's
@@ -426,7 +424,7 @@ own stored copy replaces it as soon as `channel-details` comes back.
 **Rules every host must keep:**
 1. Take the user **only** from the login token. Ignore any user id in a request.
 2. Check membership on `open-conversation`, `members` and `resource`.
-3. Keep the chat-service secret on the server.
+3. Keep the app secret on the server.
 4. A room id must never be shared by accident: include the topic in the id,
    and never leave its tail empty.
 
@@ -441,7 +439,7 @@ Nothing special is needed. An assistant is **a member of a room**:
 2. Open it from the app like any chat, for example
    `const VSChatWidget(mode: VSChatMode.direct, topic: 'assistant')`.
 3. A server-side worker listens for new messages in those rooms and replies
-   as the bot, through chat-service's server API. Its answers arrive in the
+   as the bot, through Sontena's server API. Its answers arrive in the
    app over the socket like anyone else's, including attachments.
 
 Because the package renders whatever the room contains, adding an assistant
@@ -477,17 +475,17 @@ then signs a token and creates the channel itself. `ChatConfig.session`,
 ## 12. Visitor mode: a public app with no backend
 
 "Chat with us" in an app (or a partner's app) that has **no backend of its
-own**. The package talks to chat-service directly, with the app's
+own**. The package talks to Sontena directly, with the app's
 **publishable key** - a key that is safe to ship, because it opens only the
-visitor routes. Who answers is the chat owner's business: chat-service tells
-their backend (DMS) who wrote, and that backend seats its Customer Service by
-its own configuration. The app needs none of that.
+visitor routes. Who answers is the chat owner's business: they seat their own
+responders in the Dashboard, and are told about every new room. The app needs
+none of that.
 
 ```dart
 final prefs = await SharedPreferences.getInstance();
 VSChat.init(VSChatOptions.visitor(
-  baseUrl: 'https://chat.example.com',      // chat-service
-  key: 'pk_…',                              // from DMS: Chat Topics -> Website Chat
+  baseUrl: 'https://engine.sontena.com',    // your Sontena host
+  key: 'pk_…',                              // the app's publishable key, from the Dashboard
   storage: SharedPreferencesAdapter(prefs), // REQUIRED in practice: see below
   theme: ChatTheme.brand(const Color(0xFFEC1D27)),
 ));
@@ -517,7 +515,7 @@ responders then see *"Customer Inquiry · Dara (012 345 678)"* instead of
 *"Website visitor"*. These are labels, never identity: they open nothing that
 belongs to anyone else.
 
-**The visitor is the id + secret in `storage`.** chat-service issues them
+**The visitor is the id + secret in `storage`.** Sontena issues them
 once, on the first chat, and every later call proves them. A `MemoryStorage`
 forgets them on restart, which makes every launch a new visitor - so give
 visitor mode a persistent adapter. A wiped app is a new visitor by design.
@@ -532,15 +530,15 @@ visitor mode a persistent adapter. A wiped app is a new visitor by design.
 | reconnect token | `/resume` with the room's topic |
 | `VSChat.identify(...)` | `POST /visitor/identify` |
 
-Errors read as chat-service returns them. A visitor chat-service no longer
+Errors read as Sontena returns them. A visitor the engine no longer
 knows (its record gone, key rotated away) is silently started over as a new
 one. Rate limits apply per device address (starts: 5 a minute).
 
 Known limit: a visitor's room shows the responders by chat id (`admin-2748`),
-because chat-service lists no members to end users and does not yet send the
+because Sontena lists no members to end users and does not yet send the
 author's display name with messages.
 
 The example app in `example/` is exactly this: run it with
 `--dart-define=CHAT_BASE=… --dart-define=CHAT_KEY=pk_…`. Against a local
-chat-service the app's visitor settings need *Allow mobile apps* (a phone
+engine the app's visitor settings need *Allow mobile apps* (a phone
 sends no `Origin`).

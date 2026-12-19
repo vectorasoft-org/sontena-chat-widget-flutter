@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:photo_view/photo_view.dart';
+import 'package:pasteboard/pasteboard.dart';
 
 import '../config/chat_config.dart';
 import '../config/chat_theme_provider.dart';
@@ -186,25 +187,27 @@ class RealImageResolver implements AttachmentResolver {
                       ),
                     IconButton(
                       icon: Icon(
+                        Icons.copy_rounded,
+                        color: theme.videoControlIcon,
+                      ),
+                      tooltip: 'Copy',
+                      onPressed: () => _copyToClipboard(
+                        innerContext,
+                        message,
+                        imageUrl: imageUrl,
+                        imageBytes: imageBytes,
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(
                         Icons.download_rounded,
                         color: theme.videoControlIcon,
                       ),
                       onPressed: () async {
                         try {
-                          final downloadsDir = await getDownloadsDirectory();
-                          if (downloadsDir == null) {
-                            if (innerContext.mounted) {
-                              ScaffoldMessenger.of(innerContext).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Downloads directory not found',
-                                  ),
-                                ),
-                              );
-                            }
-                            return;
-                          }
-
+                          // The writable directory is resolved inside
+                          // downloadFile (temp dir on mobile, Downloads on
+                          // desktop); no desktop-only pre-check here.
                           if (chatService == null) {
                             if (innerContext.mounted) {
                               ScaffoldMessenger.of(innerContext).showSnackBar(
@@ -228,7 +231,7 @@ class RealImageResolver implements AttachmentResolver {
                               innerContext.mounted) {
                             ScaffoldMessenger.of(innerContext).showSnackBar(
                               const SnackBar(
-                                content: Text('Image saved to Downloads'),
+                                content: Text('Image saved'),
                                 duration: Duration(milliseconds: 1500),
                               ),
                             );
@@ -262,6 +265,92 @@ class RealImageResolver implements AttachmentResolver {
     );
   }
 
+  /// Copies the viewed image to the system clipboard ("Copy Media"), so it can
+  /// be pasted into our composer or another app. Resolves bytes the same way
+  /// the editor does: in-memory bytes when present, else a short download.
+  Future<void> _copyToClipboard(
+    BuildContext ctx,
+    Message message, {
+    String? imageUrl,
+    Uint8List? imageBytes,
+  }) async {
+    final bytes = await _viewedImageBytes(
+      ctx,
+      message,
+      imageUrl: imageUrl,
+      imageBytes: imageBytes,
+    );
+
+    if (bytes == null || bytes.isEmpty) {
+      if (ctx.mounted) _plainSnack(ctx, 'Failed to copy image');
+      return;
+    }
+    try {
+      await Pasteboard.writeImage(bytes);
+      if (ctx.mounted) _plainSnack(ctx, 'Copied to clipboard');
+    } catch (e) {
+      chatConfig?.logger.e('Error copying image to clipboard', error: e);
+      if (ctx.mounted) _plainSnack(ctx, 'Failed to copy image');
+    }
+  }
+
+  /// The bytes of the photo the viewer is showing, read from wherever the
+  /// viewer itself reads it: in-memory bytes, a `data:` URI, a local file
+  /// (`file://` or a bare path - a photo just sent from this phone), and only
+  /// then a network download with a brief progress state. The editor and Copy
+  /// used to download unconditionally, which fails for the local forms.
+  Future<Uint8List?> _viewedImageBytes(
+    BuildContext ctx,
+    Message message, {
+    String? imageUrl,
+    Uint8List? imageBytes,
+  }) async {
+    if (imageBytes != null) return imageBytes;
+    final url = imageUrl;
+    if (url == null || url.isEmpty) return null;
+    try {
+      if (url.startsWith('data:')) return _decodeDataUri(url);
+      if (url.startsWith('file://')) {
+        return await File(Uri.parse(url).toFilePath()).readAsBytes();
+      }
+      if (!url.contains('://')) return await File(url).readAsBytes();
+    } catch (e) {
+      chatConfig?.logger.e('Error reading local image $url', error: e);
+      return null;
+    }
+
+    final svc = chatService;
+    if (svc == null) return null;
+    Uint8List? bytes;
+    showDialog<void>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final path = await svc.downloadFile(
+        message: message,
+        imageUrl: url,
+        fileExtension: 'jpg',
+      );
+      if (path != null && path.isNotEmpty) {
+        bytes = await File(path).readAsBytes();
+      } else {
+        chatConfig?.logger.e('Image download returned no file for $url');
+      }
+    } catch (e) {
+      chatConfig?.logger.e('Error downloading image $url', error: e);
+    }
+    if (ctx.mounted) Navigator.of(ctx).pop(); // dismiss the progress dialog
+    return bytes;
+  }
+
+  void _plainSnack(BuildContext ctx, String text) {
+    ScaffoldMessenger.of(ctx).showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(milliseconds: 1500)),
+    );
+  }
+
   /// Opens the editor on the viewed photo and sends the result as a NEW image
   /// message — chat messages are immutable, so the original is never changed.
   /// A network image is downloaded to a temp file first, with a brief progress
@@ -278,29 +367,14 @@ class RealImageResolver implements AttachmentResolver {
       return;
     }
 
-    Uint8List? bytes = imageBytes;
-    if (bytes == null) {
-      showDialog<void>(
-        context: ctx,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
-      try {
-        final path = await svc.downloadFile(
-          message: message,
-          imageUrl: imageUrl,
-          fileExtension: 'jpg',
-        );
-        if (path != null && path.isNotEmpty) {
-          bytes = await File(path).readAsBytes();
-        }
-      } catch (e) {
-        chatConfig?.logger.e('Error loading image to edit', error: e);
-      }
-      if (ctx.mounted) Navigator.of(ctx).pop(); // dismiss the progress dialog
-    }
+    final bytes = await _viewedImageBytes(
+      ctx,
+      message,
+      imageUrl: imageUrl,
+      imageBytes: imageBytes,
+    );
 
-    if (bytes == null) {
+    if (bytes == null || bytes.isEmpty) {
       if (ctx.mounted) _snack(ctx, 'editOpenError');
       return;
     }

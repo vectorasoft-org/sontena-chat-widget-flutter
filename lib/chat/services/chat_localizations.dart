@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:vs_chat_flutter/chat/services/default_chat_localization_provider.dart';
+import 'package:sontena_chat/chat/services/default_chat_localization_provider.dart';
 
 import 'localization_provider.dart';
 
@@ -102,6 +102,33 @@ class ChatLocalizations {
 
   static String micPermissionErrorMessage(BuildContext context) =>
       _getString('micPermissionErrorMessage', context);
+
+  static String permTitle(BuildContext context) =>
+      _getString('permTitle', context);
+
+  static String permMicMessage(BuildContext context) =>
+      _getString('permMicMessage', context);
+
+  static String permCameraMessage(BuildContext context) =>
+      _getString('permCameraMessage', context);
+
+  static String permLocationMessage(BuildContext context) =>
+      _getString('permLocationMessage', context);
+
+  static String permSettingsHint(BuildContext context) =>
+      _getString('permSettingsHint', context);
+
+  static String permAllow(BuildContext context) =>
+      _getString('permAllow', context);
+
+  static String permNotNow(BuildContext context) =>
+      _getString('permNotNow', context);
+
+  static String permOpenSettings(BuildContext context) =>
+      _getString('permOpenSettings', context);
+
+  static String permOk(BuildContext context) =>
+      _getString('permOk', context);
 
   static String settingsButton(BuildContext context) =>
       _getString('settingsButton', context);

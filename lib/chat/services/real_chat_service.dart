@@ -7,14 +7,15 @@ import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 // import 'package:rust/rust.dart';
-import 'package:vs_chat_flutter/chat/services/socket_io_client.dart';
-import 'package:vs_chat_flutter/core/ext/iterable.dart';
+import 'package:sontena_chat/chat/services/socket_io_client.dart';
+import 'package:sontena_chat/core/ext/iterable.dart';
 import '../config/chat_config.dart';
 import '../config/chat_theme.dart';
 import '../config/chat_service_listener.dart';
 import '../context_card.dart';
 import '../models.dart';
 import '../offline/offline_store.dart';
+import 'chat_download_dir.dart';
 import 'chat_service.dart';
 import 'http_client.dart';
 
@@ -1519,14 +1520,25 @@ class RealChatService extends ChatService {
 
       // Get file size
       final file = File(filePath);
-      final fileSize = await file.length();
+      final fileSize = await file.exists() ? await file.length() : 0;
       final durationSeconds = durationMilliseconds ~/ 1000;
-      const mimeType = 'audio/ogg';
+      const mimeType = 'audio/mp4'; // AAC-LC in an M4A container
       const attachmentType = 'voiceRecording';
 
       config.logger.d(
         'Voice recording info - size: $fileSize bytes, duration: $durationSeconds seconds',
       );
+
+      // Guard against an empty/failed recording. Sending a 0-byte file crashed
+      // the app natively (FlutterStandardTypedData: "Data cannot be nil") when
+      // the empty attachment was marshalled across the platform channel. Never
+      // create a ghost or upload nothing — surface it to the caller instead.
+      if (fileSize == 0) {
+        config.logger.e(
+          'Voice recording is empty (0 bytes) - aborting send for channel: $channelId',
+        );
+        throw Exception('Voice recording is empty');
+      }
 
       // Create ghost message immediately with attachment placeholder (optimistic UI update)
       final ghostMessageId = 'pending_${DateTime.now().millisecondsSinceEpoch}';
@@ -1863,25 +1875,16 @@ class RealChatService extends ChatService {
         'RealChatService.downloadFile called for message: ${message.id}',
       );
 
-      // Get downloads directory (platform-aware using path_provider)
-      final downloadsDir = await getDownloadsDirectory();
-
-      if (downloadsDir == null) {
-        config.logger.e('Downloads directory not available on this platform');
-        return null;
-      }
-
-      // The directory is not guaranteed to exist (iOS returns a path under
-      // the app container that is created lazily), so create it before
-      // writing; otherwise the save fails with PathNotFoundException.
-      await downloadsDir.create(recursive: true);
+      // Temp on phones, Downloads on desktop - one rule for every chat
+      // file, see chatDownloadDirectory().
+      final downloadsDir = await chatDownloadDirectory();
 
       // Create file path with deterministic naming based on Message metadata
       // Use updated_at if available (reflects latest edit), otherwise fall back to created_at
       final dateString = message.updatedAt ?? message.createdAt;
-      final dateTime = dateString != null
-          ? DateTime.parse(dateString)
-          : DateTime.now();
+      final dateTime =
+          (dateString != null ? DateTime.tryParse(dateString) : null) ??
+          DateTime.now();
       final uniqueId = dateTime.millisecondsSinceEpoch.toString();
 
       // Use type-specific prefix based on file extension
@@ -1922,7 +1925,7 @@ class RealChatService extends ChatService {
       config.logger.i('File downloaded and saved to: $filePath');
       return filePath;
     } catch (e) {
-      config.logger.e('Error downloading file', error: e);
+      config.logger.e('Error downloading file: $e', error: e);
       return null;
     }
   }

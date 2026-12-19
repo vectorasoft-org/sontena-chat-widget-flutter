@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:mime/mime.dart';
 import '../config/chat_config.dart';
 import '../models.dart';
 
@@ -169,6 +170,15 @@ class StreamChatHttpClient {
   /// (an already-small image, a screenshot), so no picture is ever lost to
   /// this step.
   Future<MultipartFile> _imagePart(String filePath) async {
+    // Only a real image may reach the compressor. uploadFile sends voice
+    // notes, PDFs and every other attachment through here, and on iOS the
+    // native compressor answers a non-image with nil bytes, which aborts the
+    // whole app ("FlutterStandardTypedData: Data cannot be nil") - a native
+    // assertion the try/catch below can never see.
+    final mimeType = lookupMimeType(filePath) ?? '';
+    if (!mimeType.startsWith('image/')) {
+      return MultipartFile.fromFile(filePath);
+    }
     final originalBytes = await File(filePath).length();
     try {
       final shrunk = await FlutterImageCompress.compressWithFile(

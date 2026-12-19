@@ -1,4 +1,4 @@
-name: vs_chat_flutter
+name: sontena_chat
 description: "A new Flutter package project."
 version: 0.6.0
 homepage:
@@ -21,6 +21,7 @@ dependencies:
   mime: ^2.1.0
   marquee: ^2.3.0
   open_file: ^3.5.11
+  pasteboard: ">=0.3.0 <0.5.0" # read/write image bytes on the system clipboard (paste + Copy Media)
   path_provider: ^2.1.5
   permission_handler: ^12.0.1
   photo_view: ^0.15.0

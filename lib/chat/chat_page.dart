@@ -5,11 +5,12 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:convert';
 
-import 'package:path_provider/path_provider.dart';
+import 'services/chat_download_dir.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_file/open_file.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'widgets/permission_prompt.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -691,40 +692,15 @@ class _ChatViewState extends State<ChatView> {
     );
   }
 
-  /// Request microphone permission for audio recording
+  /// Request microphone permission for audio recording. Shows the
+  /// Allow / Not now popup (or Open Settings once the system will not ask).
   Future<bool> requestMicrophonePermission() async {
     try {
       _chatConfig.logger.i('Requesting microphone permission');
-      final status = await Permission.microphone.request();
-
-      if (!mounted) return false;
-
-      if (status.isDenied) {
-        _chatConfig.logger.w('Microphone permission denied');
-        _showSnackbar(
-          ChatLocalizations.micPermissionRequired(context),
-          ChatLocalizations.micPermissionRequiredMessage(context),
-        );
-        return false;
-      } else if (status.isPermanentlyDenied) {
-        _chatConfig.logger.w('Microphone permission permanently denied');
-        _showSnackbar(
-          ChatLocalizations.micPermissionDenied(context),
-          ChatLocalizations.micPermissionDeniedMessage(context),
-        );
-        return false;
-      } else if (status.isGranted) {
-        _chatConfig.logger.i('Microphone permission granted');
-        return true;
-      } else if (status.isRestricted) {
-        _chatConfig.logger.w('Microphone permission restricted');
-        _showSnackbar(
-          ChatLocalizations.micPermissionRestricted(context),
-          ChatLocalizations.micPermissionRestrictedMessage(context),
-        );
-        return false;
-      }
-      return false;
+      final granted =
+          await PermissionPrompt.ensure(context, ChatPermission.microphone);
+      _chatConfig.logger.i('Microphone permission granted: $granted');
+      return granted;
     } catch (e) {
       _chatConfig.logger.e('Error requesting microphone permission: $e');
       if (mounted) {
@@ -2025,16 +2001,8 @@ class _ChatViewState extends State<ChatView> {
       );
       final mimeType = attachment['mime_type'] as String?;
 
-      // Get downloads directory
-      final downloadsDir = await getDownloadsDirectory();
-      if (downloadsDir == null) {
-        _chatConfig.logger.e('Downloads directory not available');
-        _showSnackbar(
-          'Error',
-          'Downloads directory not available on this platform',
-        );
-        return;
-      }
+      // Where chat files are saved (temp on phones, Downloads on desktop)
+      final downloadsDir = await chatDownloadDirectory();
 
       final filePath = '${downloadsDir.path}/$sanitizedFileName';
       final file = File(filePath);

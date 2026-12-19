@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:vs_chat_flutter/chat/services/chat_strings.dart';
-import 'package:vs_chat_flutter/chat/services/localization_provider.dart';
+import 'package:sontena_chat/chat/services/chat_strings.dart';
+import 'package:sontena_chat/chat/services/localization_provider.dart';
 
 /// The package's built-in texts ([chatStrings]) in the host's current
 /// language, with the host's [overrides] on top.
