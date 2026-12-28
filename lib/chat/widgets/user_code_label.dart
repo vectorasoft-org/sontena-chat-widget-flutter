@@ -34,10 +34,11 @@ class UserCodeLabel extends StatelessWidget {
   /// stretching the bubble.
   final double maxWidth;
 
-  /// OFF for now: the host does not send a usable `official_code` on messages
-  /// yet, so the label would show the chat user id instead. Flip to true once
-  /// the roster carries the code - every call site already passes it.
-  static const bool enabled = false;
+  /// The engine now projects the host's business code onto every message as
+  /// `author_code` (from the sender's `user_props.code`), so a message carries a
+  /// code worth showing - a merchant code, not the chat user id. Left as a
+  /// kill-switch: flip to false to hide the line everywhere at once.
+  static const bool enabled = true;
 
   /// Whether [code] adds anything beside [name].
   static bool visible(String? code, [String? name]) {

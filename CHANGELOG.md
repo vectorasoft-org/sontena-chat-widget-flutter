@@ -1,3 +1,16 @@
+## 0.6.4
+
+* **The sender's merchant code now shows above their messages.** The code line
+  under a sender's name (built in 0.6.2) had been gated off while messages
+  carried no usable code. The engine now projects the host's business code onto
+  every message as `author_code` (from the sender's `user_props.code`), so the
+  line is enabled and shows ONLY that real code — a merchant code — never the
+  chat transport id (`merchant-55`). A sender the host seated with no code shows
+  no code line at all.
+* The shared-media roster no longer prints a code under each name. The only
+  value available there is the chat id, not a real business code, so it is left
+  off rather than shown — the merchant code rides on messages, not the roster.
+
 ## 0.6.3
 
 * **A conversation row shows its last message** — the line underneath is now

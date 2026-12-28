@@ -12,7 +12,6 @@ import '../resolvers/image_resolver.dart';
 import '../services/chat_localizations.dart';
 import '../services/chat_reactive_adapter.dart';
 import '../services/chat_service.dart';
-import '../widgets/user_code_label.dart';
 import 'video_player_page.dart';
 
 /// Which tab [ChatSharedPage] opens on.
@@ -359,18 +358,17 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
           itemBuilder: (context, i) {
             final m = list[i];
             // The person first: the chat name is what a reader recognises,
-            // with their role underneath. The raw code names nobody, so it
-            // only surfaces when there is nothing better to say.
+            // with their role underneath, falling back to their class only when
+            // the roster sent no name.
             final cls = _classOf(m.id);
             final label = (m.name?.isNotEmpty ?? false) ? m.name! : cls;
-            // The official code is what the host knows them by; the chat id
-            // only when the roster sent no code.
+            // The sender key, kept only for the "you" chip below. It is NOT
+            // shown as a code line: on the roster this is the chat id
+            // (`merchant-55`), never the host's real merchant code - that rides
+            // on messages as author_code - and a chat id names nobody.
             final code = (m.code?.isNotEmpty ?? false) ? m.code! : m.id;
             var sub = (m.role?.isNotEmpty ?? false) ? m.role! : cls;
-            // The code now rides under the name, so a subtitle that would
-            // only repeat it is dropped rather than printed twice.
             if (sub == label) sub = '';
-            final showCode = UserCodeLabel.visible(code, label);
             return ListTile(
               tileColor: Colors.white,
               leading: _Avatar(label: label, color: primary),
@@ -379,10 +377,6 @@ class _ChatSharedPageState extends State<ChatSharedPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // The code under the name: two people can share a name, and
-                  // the roster is where you tell them apart.
-                  if (showCode)
-                    UserCodeLabel(code: code, name: label, fontSize: 11),
                   if (sub.isNotEmpty)
                     Text(
                       sub,
