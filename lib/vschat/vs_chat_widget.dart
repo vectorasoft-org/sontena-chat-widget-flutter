@@ -1109,18 +1109,30 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     }
   }
 
-  /// A subject room reads "6B01259649" over "Receiver · phone": the code is
-  /// what people look for, the name and phone say whose it is. Raw ids and the
-  /// status number are noise and never shown.
+  /// A subject room reads "6B01259649 · HM13922" over "Receiver · phone": the
+  /// barcode is what people look for, and the merchant's code tells two
+  /// same-named merchants apart. Raw ids and the status number are noise and
+  /// never shown.
   static String _title(Map<String, dynamic> r) {
-    // The host titles an inbox (a parcel reads "phone · arrival date" by its
-    // topic's template), so its title wins; the QR code is the fallback for a
-    // host that sends none.
-    final n = '${r['name'] ?? ''}'.trim();
-    if (n.isNotEmpty) return n;
+    // A parcel is titled from its CONTEXT, with the same keys and the same
+    // ' · ' the web widget joins from the host's contextTitleKeys
+    // ([qr_code, sender_code]), so one room reads alike on both surfaces.
+    // This WINS over the room's stored name, which is the barcode alone - the
+    // merchant's code is precisely what that name is missing. The host only
+    // ever sends sender_code beside a qr_code, so an order or payout room
+    // resolves nothing here and keeps its own Channel title below.
     final c = r['context'];
-    final qr = _isSubject(r) && c is Map ? c['qr_code'] : null;
-    return (qr != null && '$qr'.isNotEmpty ? '$qr' : '${r['channel_id']}');
+    if (c is Map && _isSubject(r)) {
+      final parts = [c['qr_code'], c['sender_code']]
+          .map((v) => '${v ?? ''}'.trim())
+          .where((v) => v.isNotEmpty);
+      if (parts.isNotEmpty) return parts.join(' · ');
+    }
+    // Everything else keeps the title the host gave it: a desk's channel name,
+    // or a topic template like "{order.code} - {sender.name}". The raw channel
+    // id is the last resort, for a host that sends no name at all.
+    final n = '${r['name'] ?? ''}'.trim();
+    return n.isNotEmpty ? n : '${r['channel_id']}';
   }
 
   static String _sub(Map<String, dynamic> r) {
@@ -1243,7 +1255,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF667085),
+                          // A step darker than the old 0xFF667085: the preview
+                          // line was too faint to read at a glance.
+                          color: Color(0xFF475467),
                           fontSize: 14,
                           height: 1.3,
                         ),
@@ -1258,7 +1272,9 @@ class _VSChatWidgetState extends State<VSChatWidget> {
                 children: [
                   Text(
                     _whenFromMs(_lastAtOf(r)),
-                    style: const TextStyle(color: Color(0xFF98A2B3), fontSize: 12.5),
+                    // A step darker than the old 0xFF98A2B3, kept a touch lighter
+                    // than the preview so the row still reads name > line > time.
+                    style: const TextStyle(color: Color(0xFF667085), fontSize: 12.5),
                   ),
                   if (n > 0)
                     Container(

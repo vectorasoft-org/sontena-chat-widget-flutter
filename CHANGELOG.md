@@ -1,3 +1,18 @@
+## 0.6.5
+
+* **A parcel row names its merchant on mobile too.** The row was titled from
+  the room's stored name — the barcode alone — while the web widget joined the
+  host's `contextTitleKeys` (`qr_code · sender_code`) and read
+  `6B21294054 · HM12465`. Mobile now joins the same two context keys with the
+  same separator, so one room reads alike on both surfaces and a desk can tell
+  two same-named merchants apart. The host only sends `sender_code` beside a
+  `qr_code`, so an order or payout room resolves nothing here and keeps its own
+  Channel title (`{order.code} - {sender.name}`) exactly as before.
+* **The conversation list reads darker.** The last-message line and the row's
+  time were too faint to scan at a glance; each is now one step darker
+  (`0xFF667085` → `0xFF475467`, `0xFF98A2B3` → `0xFF667085`), keeping the
+  row's order of emphasis — name, then line, then time.
+
 ## 0.6.4
 
 * **The sender's merchant code now shows above their messages.** The code line
