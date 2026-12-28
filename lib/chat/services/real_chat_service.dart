@@ -368,6 +368,9 @@ class RealChatService extends ChatService {
         'id': m.id,
         'sender': m.sender,
         'author': m.author,
+        // Kept with the name: without it a cached bubble comes back with the
+        // name alone and the code pill silently disappears on reload.
+        'author_code': m.authorCode,
         'text': m.text,
         'created_at': m.createdAt,
         'updated_at': m.updatedAt,
@@ -377,6 +380,7 @@ class RealChatService extends ChatService {
         id: r['id']?.toString() ?? '',
         sender: r['sender']?.toString() ?? 'unknown',
         author: r['author']?.toString(),
+        authorCode: r['author_code']?.toString(),
         text: r['text']?.toString(),
         createdAt: r['created_at']?.toString(),
         updatedAt: r['updated_at']?.toString(),

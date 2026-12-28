@@ -1,3 +1,8 @@
+## 0.6.1
+
+* Package name is now `sontena_chat` in the published repo. 0.6.0 was published
+  under the old name and cannot be resolved; use 0.6.1.
+
 ## 0.6.0
 
 * **In-room context card** — the standard `§2.2` contract, rendered as a strip

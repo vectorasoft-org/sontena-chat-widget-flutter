@@ -565,13 +565,17 @@ class _ChatViewState extends State<ChatView> {
       message.author,
       member?.name,
     ].firstWhere((n) => n != null && n.trim().isNotEmpty, orElse: () => null);
-    final code = _officialCodeOf(member) ?? message.sender;
+    // The message's own author_code FIRST: it is the host's business code for
+    // this person (a merchant code), which is what a reader recognises. The
+    // roster's official_code is the CHAT id (`merchant-55`) and says nothing to
+    // them, so it is only a fallback for a sender the host gave no code - and
+    // the message's own id is the last resort, for a room with no roster.
+    final code =
+        _messageCodeOf(message) ?? _officialCodeOf(member) ?? message.sender;
     return MessageSender(
       name: name ?? message.sender,
       color: roles.colorOf(message.sender, member?.role),
       role: role,
-      // The roster's official code is the id the host knows them by; the
-      // message's own id is only a fallback for a room with no roster.
       code: code,
     );
   }
@@ -579,6 +583,16 @@ class _ChatViewState extends State<ChatView> {
   /// The roster's official code for [member], or null when it sent none.
   static String? _officialCodeOf(ChatMember? member) {
     final code = member?.code?.trim();
+    return code == null || code.isEmpty ? null : code;
+  }
+
+  /// The host's own code carried ON the message (`author_code`), or null.
+  ///
+  /// It rides with every message, so it is there even in a room whose roster
+  /// this reader may not list - which is exactly the case the name alone could
+  /// not disambiguate.
+  static String? _messageCodeOf(Message message) {
+    final code = message.authorCode?.trim();
     return code == null || code.isEmpty ? null : code;
   }
 

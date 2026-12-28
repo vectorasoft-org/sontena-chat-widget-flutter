@@ -66,6 +66,16 @@ class Message {
   /// history and live messages). Shown over the raw id - a public visitor
   /// cannot list members to resolve names any other way.
   final String? author;
+
+  /// The host's own short reference for the sender (`author_code`), such as a
+  /// merchant code - projected by the engine from that user's `user_props.code`
+  /// when the host seated them with one.
+  ///
+  /// It is what tells two same-named people apart, and it is preferred over the
+  /// roster's `official_code` for the code pill: the roster carries the CHAT id
+  /// (`merchant-55`), which means nothing to the person reading it. Null for
+  /// everyone the host gave no code - most chat users - and then nothing shows.
+  final String? authorCode;
   final String? text;
   final List<Map<String, dynamic>>? attachments;
 
@@ -82,6 +92,7 @@ class Message {
     required this.id,
     required this.sender,
     this.author,
+    this.authorCode,
     this.text,
     this.attachments,
     this.metadata,
@@ -131,6 +142,7 @@ class Message {
       id: json['id'] ?? json['message_id'] ?? '',
       sender: userId,
       author: (json['author'] ?? json['user']?['name']) as String?,
+      authorCode: json['author_code']?.toString(),
       text: messageText.isEmpty ? null : messageText,
       attachments: attachments,
       metadata: metadata,
