@@ -1,3 +1,27 @@
+## 0.6.3
+
+* **A conversation row shows its last message** — the line underneath is now
+  the room's last message where chat-service sends one, falling back to the
+  subject's own context as before, so a room with nothing to quote (or an
+  older service) keeps the line it always had rather than going blank. An
+  internal staff note is never quoted: the service withholds it, so a
+  staff-only line cannot surface in a customer's list.
+* **The row's time is now the right one.** `lastAt` was filled from the unread
+  summary's `channels`, which reports the newest UNREAD moment and omits rooms
+  that are fully read — so a caught-up room showed the wrong time, or none.
+  The summary's new `rooms` array is applied after it and wins, covering every
+  room whether read or not.
+* Known gap: a message you send YOURSELF is not reflected in the list until
+  the next summary (the service tells the other members, not you). It corrects
+  itself on reconnect or when the app returns to the foreground.
+
+## 0.6.2
+
+* **The sender's own code beside their name** — `author_code`, carried on each
+  message and rendered as a muted code next to the author, so two merchants
+  with the same or similar name can be told apart. Absent for anyone the host
+  seated without a code, which is most ordinary chat users.
+
 ## 0.6.1
 
 * Package name is now `sontena_chat` in the published repo. 0.6.0 was published

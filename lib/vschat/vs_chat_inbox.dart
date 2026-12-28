@@ -70,6 +70,21 @@ class VSChatInbox {
 
   static int lastAtOf(String channelId) => lastAt.value[channelId] ?? 0;
 
+  /// Per-channel LAST LINE, for conversation rows that read like a messaging
+  /// app's. Filled from `unread-summary.rooms[].last_message_preview` on every
+  /// (re)connect and kept current by `unread-changed`, which carries the text
+  /// with it.
+  ///
+  /// Empty against an older chat-service, which sends no `rooms` - every
+  /// reader falls back to the row's own subtitle rather than showing a blank
+  /// line. A room whose last message was an INTERNAL staff note has no preview
+  /// either: the service withholds it on purpose, so a staff-only line never
+  /// surfaces in a customer's list.
+  static final ValueNotifier<Map<String, String>> preview =
+      ValueNotifier<Map<String, String>>(const {});
+
+  static String previewOf(String channelId) => preview.value[channelId] ?? '';
+
   /// The most recent arrival, for hosts that want to draw their own attention
   /// (a custom banner, a local notification). Fires only when the count MOVES -
   /// never on the reconnect resync, never for the room on screen.
@@ -272,8 +287,25 @@ class VSChatInbox {
           if (at != null) nextAt[id] = at;
         }
       }
+      // AFTER the channels loop above, and allowed to overwrite it. `channels`
+      // counts only what is UNREAD, so the moment it reports is the newest
+      // unread one and a room that is fully read is missing from it entirely.
+      // `rooms` is every room the member is in, with the newest moment whether
+      // read or not - the right answer for sorting and for the row's time. An
+      // older chat-service sends no `rooms`, and the loop simply does nothing.
+      final nextPreview = <String, String>{};
+      for (final r in (d['rooms'] is List ? d['rooms'] as List : const [])) {
+        if (r is! Map) continue;
+        final id = r['channel_id'].toString();
+        final at = DateTime.tryParse(r['last_message_at']?.toString() ?? '')
+            ?.millisecondsSinceEpoch;
+        if (at != null) nextAt[id] = at;
+        final line = r['last_message_preview']?.toString() ?? '';
+        if (line.isNotEmpty) nextPreview[id] = line;
+      }
       counts.value = next;
       lastAt.value = nextAt;
+      preview.value = nextPreview;
       total.value = _listed == null
           ? (int.tryParse(d['total'].toString()) ?? 0)
           : _sum(next);
@@ -297,6 +329,20 @@ class VSChatInbox {
     if (ev is! Map) return;
     final channelId = ev['channel_id']?.toString();
     if (channelId == null) return;
+    // The row's last line and its moment, recorded BEFORE the badge rules
+    // below take their early exits: a message that lands in the room already
+    // on screen still changes what the LIST should say about it.
+    final line = ev['preview']?.toString() ?? '';
+    if (line.isNotEmpty) {
+      preview.value = Map<String, String>.from(preview.value)
+        ..[channelId] = line;
+    }
+    if (ev['read'] != true) {
+      lastAt.value = Map<String, int>.from(lastAt.value)
+        ..[channelId] = DateTime.tryParse(ev['at']?.toString() ?? '')
+                ?.millisecondsSinceEpoch ??
+            DateTime.now().millisecondsSinceEpoch;
+    }
     if (ev['read'] == true) {
       VSChat.options.logger.i('[inbox] -> read event zeroes $channelId');
       return _zero(channelId); // read in any session
@@ -311,9 +357,9 @@ class VSChatInbox {
     counts.value = next;
     // A room that just got its first message may not be listed yet: count it.
     _listed?.add(channelId);
-    // Float the room to the top of the list and un-archive it.
-    lastAt.value = Map<String, int>.from(lastAt.value)
-      ..[channelId] = DateTime.now().millisecondsSinceEpoch;
+    // The stamp that floats the room to the top and un-archives it is set
+    // above, for every arrival rather than only the counted ones, and from the
+    // event's own `at` where it carries one.
     total.value = _sum(next);
     _announce(VSChatIncoming(
       channelId: channelId,

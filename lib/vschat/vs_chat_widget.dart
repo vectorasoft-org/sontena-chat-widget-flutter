@@ -256,7 +256,15 @@ class _VSChatWidgetState extends State<VSChatWidget> {
             // un-archives it without a reopen.
             return AnimatedBuilder(
               animation: Listenable.merge(
-                  [VSChatInbox.counts, VSChatInbox.lastAt, VSChatInbox.total]),
+                  // `preview` among them: a row's last line changes on its own,
+                  // without the count moving - a message arriving in the room
+                  // on screen, or one you sent yourself.
+                  [
+                    VSChatInbox.counts,
+                    VSChatInbox.lastAt,
+                    VSChatInbox.total,
+                    VSChatInbox.preview,
+                  ]),
               builder: (context, _) => _list(all),
             );
           },
@@ -1134,6 +1142,18 @@ class _VSChatWidgetState extends State<VSChatWidget> {
         .join(' · ');
   }
 
+  /// WHAT THE ROW SAYS UNDERNEATH: the room's last message where the service
+  /// gives one, else what it has always said - the subject's own context.
+  /// Last-message-wins is the messaging-app convention and the more useful of
+  /// the two here, since the identity it replaces is already in the title. A
+  /// room with no preview - nothing sent since the service began storing it,
+  /// an older service, or a last line that was an internal staff note - keeps
+  /// its context line rather than going blank.
+  static String _line(Map<String, dynamic> r) {
+    final p = VSChatInbox.previewOf(r['channel_id'].toString());
+    return p.isNotEmpty ? p : _sub(r);
+  }
+
   Widget _roomTile(Map<String, dynamic> r) {
     var name = _title(r);
     // Where the channel is not already the active chip, every inbox reads
@@ -1143,7 +1163,7 @@ class _VSChatWidgetState extends State<VSChatWidget> {
     final inAll = _chip == 'all' || _chip == 'unread' || _query.isNotEmpty;
     final deskInAll = ch.isNotEmpty && ch != name && inAll;
     if (deskInAll) name = '$ch: $name';
-    final sub = _sub(r);
+    final sub = _line(r);
     final channelId = r['channel_id'].toString();
     final topic = _topicOf(r);
     // Flat list: the topic is the row's at-a-glance tag (grouping is gone).
